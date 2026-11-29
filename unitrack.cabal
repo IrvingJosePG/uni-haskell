@@ -1,0 +1,43 @@
+cabal-version:      3.0
+name:               unitrack
+version:            1.0.0.0
+synopsis:           Sistema de Gestion Academica y Kardex Estudiantil en Haskell
+license:            MIT
+author:             Irving Jose Perez Gris
+build-type:         Simple
+
+common warnings
+    ghc-options: -Wall
+
+library
+    import:           warnings
+    exposed-modules:  UniTrack
+                    , UniTrack.Domain.Types
+                    , UniTrack.Config.ReglasAcademicas
+                    , UniTrack.Data.PlanEstudios
+                    , UniTrack.Data.KardexEstudiantes
+                    , UniTrack.Service.Evaluacion
+                    , UniTrack.Service.Estadisticas
+                    , UniTrack.UI.Formatter
+                    , UniTrack.UI.CLI
+    build-depends:    base >= 4.17 && < 5
+    hs-source-dirs:   src
+    default-language: Haskell2010
+
+executable unitrack
+    import:           warnings
+    main-is:          Main.hs
+    build-depends:    base >= 4.17 && < 5
+                    , unitrack
+    hs-source-dirs:   app
+    default-language: Haskell2010
+
+test-suite unitrack-test
+    import:           warnings
+    type:             exitcode-stdio-1.0
+    main-is:          Spec.hs
+    other-modules:    TestFramework
+    build-depends:    base >= 4.17 && < 5
+                    , unitrack
+    hs-source-dirs:   test
+    default-language: Haskell2010
