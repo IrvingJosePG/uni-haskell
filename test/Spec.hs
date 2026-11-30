@@ -34,9 +34,9 @@ suiteCatalogo = TestSuite "1. Integridad del Plan de Estudios (46 materias)"
   ]
 
 suiteHistorial :: TestSuite
-suiteHistorial = TestSuite "2. Integridad del Historial Academico (180 estudiantes)"
-  [ TestCase "Existen exactamente 180 estudiantes unicos registrados" $
-      assertEqual "Total alumnos" 180 (length (matriculasRegistradas historialKardex))
+suiteHistorial = TestSuite "2. Integridad del Historial Academico (200 estudiantes)"
+  [ TestCase "Existen exactamente 200 estudiantes unicos registrados" $
+      assertEqual "Total alumnos" 200 (length (matriculasRegistradas historialKardex))
   , TestCase "Todas las calificaciones estan en rango [0, 100]" $
       assertBool "Rango calificaciones" (all (\r -> calificacion r >= 0 && calificacion r <= 100) historialKardex)
   , TestCase "Alumno cohorte 21 (21161011) tiene las 46 materias hasta 8vo semestre" $
@@ -45,6 +45,10 @@ suiteHistorial = TestSuite "2. Integridad del Historial Academico (180 estudiant
       assertEqual "Materias 6to" 38 (length (buscarRegistrosPorMatricula "23161073" historialKardex))
   , TestCase "Alumno cohorte 25 (25161180) tiene las 12 materias hasta 2do semestre" $
       assertEqual "Materias 2do" 12 (length (buscarRegistrosPorMatricula "25161180" historialKardex))
+  , TestCase "Existen exactamente 20 estudiantes con materias en oportunidad Especial" $
+      assertEqual "Alumnos Especial" 20 (length (filtrarEnEspecial historialKardex))
+  , TestCase "Los idRegistro del historial son consecutivos de 1 a N sin duplicados" $
+      assertEqual "IDs consecutivos" [1 .. length historialKardex] (map idRegistro historialKardex)
   ]
 
 suiteBusquedas :: TestSuite
@@ -96,6 +100,12 @@ suiteEstatusFrontera = TestSuite "5. Clasificacion de Estatus y Casos Frontera"
   , TestCase "1 reprobada en Repeticion detona RiesgoEspecial" $
       assertEqual "Estatus Diego" RiesgoEspecial
         (determinarEstatus (buscarRegistrosPorMatricula "23161004" historialKardex))
+  , TestCase "Materia aprobada en Especial (0 reprobadas) detona RiesgoEspecial" $
+      assertEqual "Estatus Elena" RiesgoEspecial
+        (determinarEstatus (buscarRegistrosPorMatricula "23161181" historialKardex))
+  , TestCase "Materia reprobada en Especial detona BajaEspecial" $
+      assertEqual "Estatus Mateo" BajaEspecial
+        (determinarEstatus (buscarRegistrosPorMatricula "22161182" historialKardex))
   ]
 
 suiteFiltradoRiesgo :: TestSuite
@@ -103,14 +113,38 @@ suiteFiltradoRiesgo = TestSuite "6. Filtrado de Alumnos en Riesgo Academico"
   [ TestCase "Todos los filtrados tienen estatus Irregular o RiesgoEspecial" $
       let riesgos = filtrarEnRiesgo (evaluarTodosEstudiantes historialKardex)
       in assertBool "Solo riesgo" (all (\r -> estatus r == Irregular || estatus r == RiesgoEspecial) riesgos)
+  , TestCase "Todos los alumnos filtrados en Especial tienen al menos una materia en Especial" $
+      let especiales = filtrarEnEspecial historialKardex
+      in assertBool "Tiene Especial"
+           (all (\r -> tieneMateriaEnEspecial (buscarRegistrosPorMatricula (resMatricula r) historialKardex)) especiales)
+  , TestCase "Todos los alumnos en Especial tienen dictamen RiesgoEspecial o BajaEspecial" $
+      let especiales = filtrarEnEspecial historialKardex
+      in assertBool "Dictamen RiesgoEspecial o BajaEspecial"
+           (all (\r -> estatus r == RiesgoEspecial || estatus r == BajaEspecial) especiales)
+  , TestCase "Existen exactamente 10 estudiantes de baja definitiva por reprobar Especial" $
+      assertEqual "Total bajas Especial" 10
+        (length (filtrarBajaEspecial (evaluarTodosEstudiantes historialKardex)))
+  , TestCase "Todos los alumnos en BajaEspecial reprobaron en Especial y ya no pertenecen al instituto" $
+      let bajas = filtrarBajaEspecial (evaluarTodosEstudiantes historialKardex)
+      in assertBool "Bajas validas"
+           (all (\r -> estatus r == BajaEspecial
+                       && not (perteneceAlInstituto r)
+                       && tieneEspecialReprobada (buscarRegistrosPorMatricula (resMatricula r) historialKardex)) bajas)
+  , TestCase "Activos (190) mas BajaEspecial (10) suma exactamente 200 estudiantes" $
+      let todos   = evaluarTodosEstudiantes historialKardex
+          activos = filtrarActivos todos
+          bajas   = filtrarBajaEspecial todos
+      in assertBool "Activos + Bajas = 200" (length activos == 190 && length activos + length bajas == 200)
   ]
 
 suiteEstadisticas :: TestSuite
 suiteEstadisticas = TestSuite "7. Estadisticas Globales y Rankings"
   [ TestCase "Historial vacio devuelve estadisticas en cero" $
       assertEqual "Estadisticas vacias" 0 (totalRegistros (generarEstadisticas []))
-  , TestCase "Total de estudiantes en estadisticas es 180" $
-      assertEqual "Total 180" 180 (totalEstudiantes (generarEstadisticas historialKardex))
+  , TestCase "Total de estudiantes en estadisticas es 200" $
+      assertEqual "Total 200" 200 (totalEstudiantes (generarEstadisticas historialKardex))
+  , TestCase "Estadisticas reporta exactamente 10 alumnos en BajaEspecial" $
+      assertEqual "Bajas Especial 10" 10 (alumnosBajaEspecial (generarEstadisticas historialKardex))
   , TestCase "Top materias dificiles devuelve exactamente 5 elementos" $
       assertEqual "Top 5" 5 (length (topMateriasDificiles (generarEstadisticas historialKardex)))
   ]

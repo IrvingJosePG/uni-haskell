@@ -17,15 +17,19 @@ iniciarCLI = bucleMenu
 
 bucleMenu :: IO ()
 bucleMenu = do
+  let totalMaterias = length catalogoMaterias
+      todos         = evaluarTodosEstudiantes historialKardex
+      totalActivos  = length (filtrarActivos todos)
+      totalBajas    = length (filtrarBajaEspecial todos)
   putStrLn ""
   putStrLn lineaSeparadora
   putStrLn "          UNITRACK - SISTEMA DE GESTION ACADEMICA Y KARDEX"
   putStrLn lineaSeparadora
-  putStrLn "  1. Ver Plan de Estudios (46 asignaturas oficiales TecNM)"
-  putStrLn "  2. Ver resumen general de estudiantes (180 alumnos)"
+  putStrLn $ "  1. Ver Plan de Estudios (" ++ show totalMaterias ++ " asignaturas oficiales TecNM)"
+  putStrLn $ "  2. Ver resumen general de estudiantes (" ++ show totalActivos ++ " activos, " ++ show totalBajas ++ " bajas)"
   putStrLn "  3. Buscar asignatura y creditos (buscarMateriaFlexible)"
   putStrLn "  4. Consultar Kardex y promedio ponderado de un alumno"
-  putStrLn "  5. Filtrar alumnos en riesgo academico (filtrarEnRiesgo)"
+  putStrLn "  5. Filtrar estudiantes en riesgo academico, Especial y bajas (filtrarEnRiesgo)"
   putStrLn "  6. Ver reporte completo de estadisticas del semestre"
   putStrLn "  0. Salir"
   putStrLn lineaSeparadora
@@ -44,17 +48,21 @@ bucleMenu = do
 
 opcionResumenEstudiantes :: IO ()
 opcionResumenEstudiantes = do
-  let todos = evaluarTodosEstudiantes historialKardex
-  putStrLn "\n  MODO DE VISUALIZACION (180 ESTUDIANTES):"
-  putStrLn "  1. Ver lista completa (180 estudiantes)"
-  putStrLn "  2. Ver paginado (25 estudiantes por pagina)"
-  putStrLn "  3. Filtrar por año de ingreso (2021, 2022, 2023, 2024 o 2025)"
-  putStr "  Elija modo (1-3): "
+  let todos     = evaluarTodosEstudiantes historialKardex
+      activos   = filtrarActivos todos
+      totalAct  = length activos
+      totalHist = length todos
+  putStrLn $ "\n  MODO DE VISUALIZACION (" ++ show totalAct ++ " ACTIVOS | " ++ show totalHist ++ " HISTORICOS):"
+  putStrLn $ "  1. Ver lista completa de activos (" ++ show totalAct ++ " estudiantes)"
+  putStrLn "  2. Ver paginado de activos (25 estudiantes por pagina)"
+  putStrLn "  3. Filtrar activos por año de ingreso (2021, 2022, 2023, 2024 o 2025)"
+  putStrLn $ "  4. Ver padron historico completo incluyendo bajas (" ++ show totalHist ++ " estudiantes)"
+  putStr "  Elija modo (1-4): "
   hFlush stdout
   modo <- getLine
   case modo of
-    "1" -> putStrLn (formatearResumenesAlumnos "RESUMEN GENERAL DE ESTUDIANTES" todos)
-    "2" -> navegarPaginas 1 25 todos
+    "1" -> putStrLn (formatearResumenesAlumnos "RESUMEN GENERAL DE ESTUDIANTES ACTIVOS" activos)
+    "2" -> navegarPaginas 1 25 activos
     "3" -> do
       putStr "  Ingrese año de ingreso (ej. 2023 o 23): "
       hFlush stdout
@@ -63,10 +71,11 @@ opcionResumenEstudiantes = do
                       ('2':'0':resto) -> resto
                       otro            -> otro
           anioCompleto = if length prefijo == 2 then "20" ++ prefijo else entradaAnio
-          filtrados = filter (\r -> prefijo `isPrefixOf` resMatricula r) todos
+          filtrados = filter (\r -> prefijo `isPrefixOf` resMatricula r) activos
       if null filtrados
-        then putStrLn "  No se encontraron estudiantes para el año de ingreso indicado."
-        else putStrLn (formatearResumenesAlumnos ("ESTUDIANTES INGRESO " ++ anioCompleto) filtrados)
+        then putStrLn "  No se encontraron estudiantes activos para el año de ingreso indicado."
+        else putStrLn (formatearResumenesAlumnos ("ESTUDIANTES ACTIVOS INGRESO " ++ anioCompleto) filtrados)
+    "4" -> putStrLn (formatearResumenesAlumnos "PADRON HISTORICO COMPLETO DE ESTUDIANTES (INCLUYE BAJAS)" todos)
     _   -> putStrLn "  Modo no valido. Regresando al menu principal."
 
 navegarPaginas :: Int -> Int -> [ResumenAlumno] -> IO ()
@@ -94,7 +103,7 @@ opcionBuscarMateria = do
 
 opcionConsultarKardex :: IO ()
 opcionConsultarKardex = do
-  putStrLn "Ejemplos de matricula: 23161001..23161010, 21161011 (8vo sem), 23161073 (6to sem), 25161180 (2do sem)"
+  putStrLn "Ejemplos de matricula: 23161001..23161010, 21161011 (8vo sem), 23161073 (6to sem), 25161180 (2do sem), 23161181 (Especial aprobado), 22161182 (BajaEspecial)"
   putStr "Ingrese la matricula del estudiante: "
   hFlush stdout
   mat <- getLine
@@ -105,12 +114,24 @@ opcionConsultarKardex = do
 
 opcionRiesgoAcademico :: IO ()
 opcionRiesgoAcademico = do
-  let enRiesgo = filtrarEnRiesgo (evaluarTodosEstudiantes historialKardex)
-  putStrLn "\n  1. Ver todos los alumnos en Irregular / RiesgoEspecial"
+  let todos        = evaluarTodosEstudiantes historialKardex
+      enRiesgo     = filtrarEnRiesgo todos
+      enEspecial   = filtrarEnEspecial historialKardex
+      bajaEspecial = filtrarBajaEspecial todos
+  putStrLn "\n  1. Ver todos los estudiantes en Irregular / RiesgoEspecial"
   putStrLn "  2. Ver unicamente dictamen RiesgoEspecial (requieren atencion inmediata)"
-  putStr "  Elija filtro (1-2): "
+  putStrLn "  3. Ver unicamente estudiantes que cursaron un Especial"
+  putStrLn "  4. Ver estudiantes de baja por reprobar Especial (ya no pertenecen al instituto)"
+  putStr "  Elija filtro (1-4): "
   hFlush stdout
   op <- getLine
   case op of
-    "2" -> putStrLn (formatearResumenesAlumnos "ALUMNOS EN DICTAMEN RIESGO ESPECIAL" (filter (\r -> estatus r == RiesgoEspecial) enRiesgo))
-    _   -> putStrLn (formatearResumenesAlumnos "ALUMNOS EN SITUACION IRREGULAR O RIESGO ESPECIAL" enRiesgo)
+    "1" -> putStrLn (formatearResumenesAlumnos "ESTUDIANTES EN SITUACION IRREGULAR O RIESGO ESPECIAL" enRiesgo)
+    "2" -> putStrLn (formatearResumenesAlumnos "ESTUDIANTES EN DICTAMEN RIESGO ESPECIAL" (filter (\r -> estatus r == RiesgoEspecial) enRiesgo))
+    "3" -> if null enEspecial
+             then putStrLn "  No hay estudiantes con materias registradas en oportunidad Especial."
+             else putStrLn (formatearAlumnosEnEspecial enEspecial historialKardex)
+    "4" -> if null bajaEspecial
+             then putStrLn "  No hay estudiantes dados de baja por reprobar Especial."
+             else putStrLn (formatearBajasPorEspecial bajaEspecial historialKardex)
+    _   -> putStrLn "  Filtro no valido. Regresando al menu principal."

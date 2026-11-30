@@ -22,6 +22,7 @@ generarEstadisticas [] =
     , promedioGeneral      = 0.0
     , alumnosExcelencia    = 0
     , alumnosEnRiesgo      = 0
+    , alumnosBajaEspecial  = 0
     , topMateriasDificiles = []
     , promedioPorArea      = []
     }
@@ -33,6 +34,7 @@ generarEstadisticas regs =
       promGen     = redondearCalificacion (sum (map promedioPonderado resumenes) / fromIntegral (length resumenes))
       cantExcel   = length (filter (\r -> estatus r == Excelencia) resumenes)
       cantRiesgo  = length (filtrarEnRiesgo resumenes)
+      cantBaja    = length (filtrarBajaEspecial resumenes)
   in EstadisticasSemestre
        { totalRegistros       = totReg
        , totalEstudiantes     = length resumenes
@@ -40,6 +42,7 @@ generarEstadisticas regs =
        , promedioGeneral      = promGen
        , alumnosExcelencia    = cantExcel
        , alumnosEnRiesgo      = cantRiesgo
+       , alumnosBajaEspecial  = cantBaja
        , topMateriasDificiles = take 5 (calcularTopReprobadas regs)
        , promedioPorArea      = calcularPromedioPorArea regs
        }

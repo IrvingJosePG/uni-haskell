@@ -17,7 +17,7 @@ unitrack/
 │       ├── Config/ReglasAcademicas.hs # Parámetros y umbrales académicos
 │       ├── Data/
 │       │   ├── PlanEstudios.hs        # Catálogo de 46 asignaturas oficiales TecNM
-│       │   └── KardexEstudiantes.hs   # Historial de 180 estudiantes por cohorte
+│       │   └── KardexEstudiantes.hs   # Historial de 200 estudiantes por cohorte
 │       ├── Service/
 │       │   ├── Evaluacion.hs          # Promedios ponderados, créditos y estatus
 │       │   └── Estadisticas.hs        # Índices de aprobación y rankings por área
@@ -32,10 +32,10 @@ unitrack/
 ## Funcionalidades Principales
 
 - **Plan de Estudios (46 asignaturas):** consulta tabular con clave oficial TecNM, nombre, créditos SATCA y semestre.
-- **Resumen General de Estudiantes (180 alumnos):** visualización completa, paginada o filtrada por año de ingreso (2021 a 2025).
+- **Resumen General de Estudiantes (200 alumnos):** visualización de alumnos activos (190) o padrón histórico completo (200), paginada o filtrada por año de ingreso (2021 a 2025).
 - **Búsqueda Flexible de Asignaturas:** localización segura mediante `Maybe` por índice, clave oficial, constructor o nombre.
-- **Consulta de Kardex Individual:** desglose de materias cursadas, oportunidad (*Ordinario*, *Repetición*, *Especial*), créditos acumulados, promedio ponderado y dictamen académico (*Excelencia*, *Regular*, *Irregular*, *RiesgoEspecial*).
-- **Detección de Riesgo Académico:** filtrado de estudiantes en situación *Irregular* o *RiesgoEspecial*.
+- **Consulta de Kardex Individual:** desglose de materias cursadas, oportunidad (*Ordinario*, *Repetición*, *Especial*), créditos acumulados, promedio ponderado y dictamen académico (*Excelencia*, *Regular*, *Irregular*, *RiesgoEspecial*, *BajaEspecial*).
+- **Detección de Riesgo Académico y Bajas:** filtrado de estudiantes en situación *Irregular*, *RiesgoEspecial*, con asignaturas en oportunidad *Especial* y bajas definitivas por reprobar *Especial* (estudiantes que ya no pertenecen al instituto).
 - **Reporte Estadístico del Semestre:** índice global de aprobación, promedio general, Top 5 de materias con mayor reprobación y promedio por área de conocimiento.
 
 # Compilación, Pruebas y Ejecución

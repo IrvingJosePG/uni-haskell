@@ -9,12 +9,19 @@ import Text.Printf (printf)
 import UniTrack.Data.PlanEstudios (catalogoMaterias)
 import UniTrack.Domain.Types
 
--- | Historial completo: 10 casos frontera explicitos + 170 estudiantes generados por cohorte (180 alumnos)
+-- | Historial completo: 10 casos frontera + 170 cohorte base + 2 casos frontera en Especial + 18 cohorte en Especial (200 alumnos)
 historialKardex :: [RegistroKardex]
 historialKardex =
-  let base = casosFrontera
-      generados = generarCohorteEstudiantes (length base + 1)
-  in base ++ generados
+  let base       = casosFrontera
+      cohorte1   = generarCohorteEstudiantes (length base + 1)
+      idSig1     = length base + length cohorte1 + 1
+      especiales = asignarIds idSig1 casosFronteraEspecial
+      idSig2     = idSig1 + length especiales
+      cohorte2   = generarCohorteEspecial idSig2
+  in base ++ cohorte1 ++ especiales ++ cohorte2
+
+asignarIds :: Int -> [RegistroKardex] -> [RegistroKardex]
+asignarIds idInicial = zipWith (\idReg r -> r { idRegistro = idReg }) [idInicial ..]
 
 -- | 10 estudiantes de control con casos frontera exactos para auditoria y pruebas unitarias
 casosFrontera :: [RegistroKardex]
@@ -100,21 +107,55 @@ casosFrontera =
   , RegistroKardex 60 "23161010" "Ricardo Soto Paredes"     Simulacion                    82.0 Ordinario
   ]
 
+-- | 2 estudiantes de control con materias en oportunidad Especial (aprobada y reprobada)
+casosFronteraEspecial :: [RegistroKardex]
+casosFronteraEspecial =
+  -- Alumno 181: 23161181 - RiesgoEspecial (0 reprobadas, pero 1 materia aprobada en Especial)
+  [ RegistroKardex 0 "23161181" "Elena Vargas Montoya" CalculoDiferencial           82.0 Ordinario
+  , RegistroKardex 0 "23161181" "Elena Vargas Montoya" CalculoIntegral              74.0 Especial
+  , RegistroKardex 0 "23161181" "Elena Vargas Montoya" FundamentosProgramacion      88.0 Ordinario
+  , RegistroKardex 0 "23161181" "Elena Vargas Montoya" ProgramacionOrientadaObjetos 85.0 Ordinario
+  , RegistroKardex 0 "23161181" "Elena Vargas Montoya" EstructuraDatos              80.0 Ordinario
+  , RegistroKardex 0 "23161181" "Elena Vargas Montoya" TallerEtica                  91.0 Ordinario
+
+  -- Alumno 182: 22161182 - BajaEspecial (1 materia reprobada en Especial -> baja definitiva)
+  , RegistroKardex 0 "22161182" "Mateo Delgado Rios"   CalculoDiferencial           71.0 Repeticion
+  , RegistroKardex 0 "22161182" "Mateo Delgado Rios"   FundamentosProgramacion      76.0 Ordinario
+  , RegistroKardex 0 "22161182" "Mateo Delgado Rios"   ProgramacionOrientadaObjetos 73.0 Ordinario
+  , RegistroKardex 0 "22161182" "Mateo Delgado Rios"   MatematicasDiscretas         75.0 Ordinario
+  , RegistroKardex 0 "22161182" "Mateo Delgado Rios"   EstructuraDatos              62.0 Especial
+  , RegistroKardex 0 "22161182" "Mateo Delgado Rios"   FundamentosBaseDatos         78.0 Ordinario
+  ]
+
 -- | Genera 170 estudiantes adicionales (consecutivos 1011 a 1180) de cohortes 21 a 25
 -- asignando exactamente las materias acumuladas hasta su semestre correspondiente.
 generarCohorteEstudiantes :: Int -> [RegistroKardex]
 generarCohorteEstudiantes idInicial =
-  let indices = [11 .. 180]
-      bloques = map crearRegistrosAlumno indices
-  in zipWith (\idReg r -> r { idRegistro = idReg }) [idInicial ..] (concat bloques)
+  asignarIds idInicial $ concatMap crearRegistrosAlumno [11 .. 180]
+
+-- | Genera 18 estudiantes adicionales (consecutivos 1183 a 1200) de cohortes 21 a 24
+-- con al menos una asignatura cursada en oportunidad Especial.
+generarCohorteEspecial :: Int -> [RegistroKardex]
+generarCohorteEspecial idInicial =
+  asignarIds idInicial $ concatMap crearRegistrosAlumnoEspecial [183 .. 200]
 
 crearRegistrosAlumno :: Int -> [RegistroKardex]
-crearRegistrosAlumno idx =
-  let (anioPrefijo, semMax) = cohortePorIndice idx
-      matStr    = printf "%02d16%04d" anioPrefijo (1000 + idx)
-      nomStr    = generarNombre idx
-      materias  = filter (\d -> semestre d <= semMax) catalogoMaterias
-  in zipWith (construirRegistro idx matStr nomStr) [1 ..] materias
+crearRegistrosAlumno = crearRegistrosCon cohortePorIndice construirRegistro
+
+crearRegistrosAlumnoEspecial :: Int -> [RegistroKardex]
+crearRegistrosAlumnoEspecial = crearRegistrosCon cohorteEspecialPorIndice construirRegistroEspecial
+
+crearRegistrosCon
+  :: (Int -> (Int, Int))
+  -> (Int -> String -> String -> Int -> DetalleMateria -> RegistroKardex)
+  -> Int
+  -> [RegistroKardex]
+crearRegistrosCon selectorCohorte constructorReg idx =
+  let (anioPrefijo, semMax) = selectorCohorte idx
+      matStr   = printf "%02d16%04d" anioPrefijo (1000 + idx)
+      nomStr   = generarNombre idx
+      materias = filter (\d -> semestre d <= semMax) catalogoMaterias
+  in zipWith (constructorReg idx matStr nomStr) [1 ..] materias
 
 -- | Asigna cohorte de ingreso (21 a 25) y semestre cursado segun el indice del alumno
 cohortePorIndice :: Int -> (Int, Int)
@@ -125,6 +166,15 @@ cohortePorIndice idx =
     3 -> (23, 6) -- Ingreso 2023 -> 6to semestre (38 materias)
     4 -> (24, 4) -- Ingreso 2024 -> 4to semestre (24 materias)
     _ -> (25, 2) -- Ingreso 2025 -> 2do semestre (12 materias)
+
+-- | Asigna cohorte de ingreso (21 a 24) y semestre >= 4 para alumnos con Especial
+cohorteEspecialPorIndice :: Int -> (Int, Int)
+cohorteEspecialPorIndice idx =
+  case idx `mod` 4 of
+    0 -> (21, 8) -- Ingreso 2021 -> 8vo semestre (46 materias)
+    1 -> (22, 7) -- Ingreso 2022 -> 7mo semestre (45 materias)
+    2 -> (23, 6) -- Ingreso 2023 -> 6to semestre (38 materias)
+    _ -> (24, 4) -- Ingreso 2024 -> 4to semestre (24 materias)
 
 -- | Construye una calificacion y oportunidad determinista y realista por alumno y materia
 construirRegistro :: Int -> String -> String -> Int -> DetalleMateria -> RegistroKardex
@@ -158,7 +208,37 @@ construirRegistro idx matStr nomStr numMat det =
                else (fromIntegral (73 + (hash `mod` 15)), Ordinario)
   in RegistroKardex 0 matStr nomStr (materia det) cal op
 
--- | Combinador determinista de nombres y apellidos para generar 180 identidades unicas
+-- | Construye registros deterministas para alumnos que cursan asignaturas en Especial
+construirRegistroEspecial :: Int -> String -> String -> Int -> DetalleMateria -> RegistroKardex
+construirRegistroEspecial idx matStr nomStr numMat det =
+  let hash      = (idx * 17 + numMat * 31) `mod` 100
+      matActual = materia det
+      (cal, op) = case idx `mod` 3 of
+        0 ->
+          let matEspecial = if even idx then CalculoDiferencial else CalculoIntegral
+          in if matActual == matEspecial
+               then (fromIntegral (70 + (hash `mod` 10)), Especial)
+               else (fromIntegral (74 + (hash `mod` 16)), Ordinario)
+        1 ->
+          let matEspecial = if even idx then AlgebraLineal else MatematicasDiscretas
+          in if matActual == matEspecial
+               then (fromIntegral (54 + (hash `mod` 12)), Especial)
+               else if matActual == CalculoDiferencial
+                 then (fromIntegral (72 + (hash `mod` 10)), Repeticion)
+                 else (fromIntegral (72 + (hash `mod` 16)), Ordinario)
+        _ ->
+          let matEspecial = if even idx then EstructuraDatos else FundamentosProgramacion
+              calEsp      = if (idx `div` 3) `mod` 2 == 0
+                              then fromIntegral (71 + (hash `mod` 8))
+                              else fromIntegral (56 + (hash `mod` 10))
+          in if matActual == matEspecial
+               then (calEsp, Especial)
+               else if matActual == CalculoIntegral
+                 then (fromIntegral (74 + (hash `mod` 10)), Repeticion)
+                 else (fromIntegral (73 + (hash `mod` 15)), Ordinario)
+  in RegistroKardex 0 matStr nomStr matActual cal op
+
+-- | Combinador determinista de nombres y apellidos para generar identidades unicas
 generarNombre :: Int -> String
 generarNombre idx =
   let nombres =

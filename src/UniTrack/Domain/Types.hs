@@ -81,6 +81,7 @@ data EstatusAcademico
   | Regular
   | Irregular
   | RiesgoEspecial
+  | BajaEspecial
   deriving (Show, Eq, Ord)
 
 -- | Informacion completa de una asignatura dentro del plan de estudios
@@ -123,6 +124,7 @@ data EstadisticasSemestre = EstadisticasSemestre
   , promedioGeneral      :: Double
   , alumnosExcelencia    :: Int
   , alumnosEnRiesgo      :: Int
+  , alumnosBajaEspecial  :: Int
   , topMateriasDificiles :: [(Materia, Int)]
   , promedioPorArea      :: [(AreaConocimiento, Double)]
   } deriving (Show, Eq)

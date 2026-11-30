@@ -9,6 +9,12 @@ module UniTrack.Service.Evaluacion
   , evaluarEstudiante
   , evaluarTodosEstudiantes
   , filtrarEnRiesgo
+  , tieneMateriaEnEspecial
+  , filtrarEnEspecial
+  , tieneEspecialReprobada
+  , perteneceAlInstituto
+  , filtrarActivos
+  , filtrarBajaEspecial
   ) where
 
 import UniTrack.Config.ReglasAcademicas
@@ -63,6 +69,7 @@ calcularPromedioPonderado regs =
 -- | Dictamina el estatus academico mediante guardas evaluadas de forma descendente
 determinarEstatus :: [RegistroKardex] -> EstatusAcademico
 determinarEstatus regs
+  | reproboEspecial                                      = BajaEspecial
   | tieneEspecial || reprobadas > maxReprobadasIrregular = RiesgoEspecial
   | reprobadas > 0                                       = Irregular
   | promedio >= promedioMinimoExcelencia
@@ -74,6 +81,7 @@ determinarEstatus regs
     promedio        = calcularPromedioPonderado regs
     credAprobados   = sumarCreditosAprobados regs
     todoEnOrdinario = all (\r -> oportunidad r == Ordinario) regs
+    reproboEspecial = tieneEspecialReprobada regs
     tieneEspecial   = any (\r -> oportunidad r == Especial
                               || (oportunidad r == Repeticion && not (estaAprobada r))) regs
 
@@ -103,3 +111,33 @@ evaluarTodosEstudiantes regs =
 -- | Filtra estudiantes en situacion Irregular o RiesgoEspecial que requieren tutoria
 filtrarEnRiesgo :: [ResumenAlumno] -> [ResumenAlumno]
 filtrarEnRiesgo = filter (\r -> estatus r == RiesgoEspecial || estatus r == Irregular)
+
+-- | Indica si un historial individual incluye al menos una materia en oportunidad Especial
+tieneMateriaEnEspecial :: [RegistroKardex] -> Bool
+tieneMateriaEnEspecial = any (\r -> oportunidad r == Especial)
+
+-- | Filtra estudiantes que registran al menos una asignatura en oportunidad Especial
+filtrarEnEspecial :: [RegistroKardex] -> [ResumenAlumno]
+filtrarEnEspecial regs =
+  [ resumen
+  | mat <- matriculasRegistradas regs
+  , let regsAlumno = buscarRegistrosPorMatricula mat regs
+  , tieneMateriaEnEspecial regsAlumno
+  , Just resumen <- [evaluarEstudiante regsAlumno]
+  ]
+
+-- | Indica si un historial individual tiene al menos una materia reprobada en Especial
+tieneEspecialReprobada :: [RegistroKardex] -> Bool
+tieneEspecialReprobada = any (\r -> oportunidad r == Especial && not (estaAprobada r))
+
+-- | Indica si el estudiante continua perteneciendo al instituto (no causo baja definitiva)
+perteneceAlInstituto :: ResumenAlumno -> Bool
+perteneceAlInstituto r = estatus r /= BajaEspecial
+
+-- | Filtra unicamente a los estudiantes activos que pertenecen al instituto
+filtrarActivos :: [ResumenAlumno] -> [ResumenAlumno]
+filtrarActivos = filter perteneceAlInstituto
+
+-- | Filtra estudiantes dados de baja definitiva por reprobar una asignatura en Especial
+filtrarBajaEspecial :: [ResumenAlumno] -> [ResumenAlumno]
+filtrarBajaEspecial = filter (\r -> estatus r == BajaEspecial)
